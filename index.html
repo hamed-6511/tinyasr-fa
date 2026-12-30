@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متن‌یار فارسی — تبدیل گفتار به متن آفلاین</title>
+<meta name="description" content="تبدیل گفتار فارسی به متن، کاملاً روی همین دستگاه و بدون اینترنت. بر پایهٔ tinyasr.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="متن‌یار فارسی">
+<style>
+:root {
+  --bg: #f4f1ea; --surface: #fffdf8; --surface-2: #f8f5ed; --text: #14211f; --muted: #5f6f6b; --line: #d9ddd5;
+  --accent: #0f766e; --accent-2: #0b5d57; --live: #c2412d; --ok: #0b7a4b; --warn: #b45309; --hl: #fde68a;
+  --shadow: 0 10px 30px rgba(15, 60, 55, .09);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1514; --surface: #14201e; --surface-2: #182724; --text: #eef5f2; --muted: #9fb0ab; --line: #263633;
+          --accent: #2dd4bf; --accent-2: #14b8a6; --live: #f87171; --ok: #34d399; --warn: #fbbf24; --hl: #4d4216; --shadow: none; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; color: var(--text);
+  background: radial-gradient(1100px 500px at 50% -180px, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg);
+  font: 16px/1.75 "Vazirmatn", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; padding: 22px 16px calc(48px + env(safe-area-inset-bottom)); }
+header { display: flex; gap: 13px; align-items: center; margin-bottom: 16px; }
+.logo { width: 54px; height: 54px; border-radius: 16px; box-shadow: var(--shadow); flex: none; }
+h1 { font-size: 22px; line-height: 1.35; margin: 0; font-weight: 800; letter-spacing: -.01em; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.offline {
+  display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--surface); font-size: 13.5px; color: var(--muted);
+}
+.offline-row { display: flex; gap: 8px; align-items: flex-start; }
+#offline-icon { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-weight: 800; font-size: 13px; }
+.offline.ready { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); color: var(--text); }
+.offline.ready #offline-icon { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.offline.error { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); color: var(--text); }
+.offline.error #offline-icon { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+#offline-note { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#offline-note:empty { display: none; }
+progress { accent-color: var(--accent); }
+#offline-progress { width: 100%; height: 7px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 15px; box-shadow: var(--shadow); }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+button, label.file {
+  min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; font-weight: 650; color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px 12px; cursor: pointer; text-align: center; transition: filter .15s, transform .05s;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, label.file:active { transform: translateY(1px); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; grid-column: 1 / -1; min-height: 56px; font-size: 18px; font-weight: 800; }
+button.primary.on { background: var(--live); border-color: var(--live); }
+button:disabled { opacity: .45; cursor: default; }
+button:disabled:active { transform: none; }
+label.file input { display: none; }
+#save[hidden], #install[hidden], #retry[hidden] { display: none; }
+#dl { margin-top: 12px; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+#dl[hidden] { display: none; }
+#dl progress { width: 100%; height: 7px; margin-top: 5px; }
+#status { min-height: 24px; margin: 12px 2px 8px; color: var(--muted); font-size: 13.5px; }
+#status progress { width: 140px; height: 7px; vertical-align: middle; }
+#out {
+  direction: rtl; text-align: right; unicode-bidi: plaintext; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px 15px; min-height: 220px; max-height: 55vh; overflow-y: auto;
+  font-size: 19px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.tail { color: var(--muted); }
+.w.click { cursor: pointer; border-radius: 4px; }
+.w.now { background: var(--hl); }
+.empty { color: var(--muted); opacity: .75; font-size: 15px; }
+#player { width: 100%; margin-top: 12px; display: none; }
+.help { margin-top: 14px; color: var(--muted); font-size: 13px; }
+.help summary { cursor: pointer; color: var(--accent); font-weight: 650; padding: 4px 0; }
+.help p { margin: 6px 0; }
+.foot { margin: 16px 2px 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.foot a { color: var(--accent); }
+@media (max-width: 420px) {
+  h1 { font-size: 20px; }
+  .card { padding: 12px; border-radius: 16px; }
+  #out { font-size: 18px; padding: 12px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo" src="./icon-192.png" alt="">
+    <div>
+      <h1>متن‌یار فارسی</h1>
+      <p class="sub">تبدیل گفتار فارسی به متن، کاملاً روی همین دستگاه و بدون اینترنت</p>
+    </div>
+  </header>
+
+  <div id="offline" class="offline" role="status" aria-live="polite">
+    <div class="offline-row">
+      <span id="offline-icon" aria-hidden="true">…</span>
+      <div style="flex:1;min-width:0">
+        <div id="offline-text">در حال بررسی نسخهٔ آفلاین…</div>
+        <div id="offline-note"></div>
+      </div>
+    </div>
+    <progress id="offline-progress" max="1" value="0"></progress>
+    <button id="retry" type="button" hidden>تلاش دوباره</button>
+  </div>
+
+  <section class="card">
+    <div class="actions">
+      <button id="mic" class="primary" type="button" disabled>● شروع ضبط</button>
+      <label class="file" id="filebtn">انتخاب فایل صوتی<input type="file" id="file" accept="audio/*,video/*" disabled></label>
+      <button id="sample" type="button" disabled>امتحان با نمونه</button>
+      <button id="clear" type="button" disabled>پاک کردن</button>
+      <button id="save" type="button" hidden>ذخیرهٔ صدا</button>
+      <button id="install" type="button" hidden>نصب برنامه</button>
+    </div>
+    <div id="dl" hidden></div>
+    <div id="status">در حال آماده‌سازی…</div>
+    <div id="out" aria-live="polite"><span class="empty">متن گفتار اینجا نوشته می‌شود. دکمهٔ ضبط را بزنید یا یک فایل صوتی انتخاب کنید.</span></div>
+    <audio id="player" controls></audio>
+  </section>
+
+  <details class="help">
+    <summary>نصب روی صفحهٔ اصلی گوشی</summary>
+    <p><b>اندروید (کروم):</b> منوی سه‌نقطه ← «افزودن به صفحهٔ اصلی» یا دکمهٔ «نصب برنامه».</p>
+    <p><b>آیفون / آیپد (سافاری):</b> دکمهٔ اشتراک‌گذاری ← «افزودن به صفحهٔ اصلی».</p>
+    <p>بار اول که این صفحه کامل باز شود، برنامه و مدل فارسی (حدود ۴۰ مگابایت) ذخیره می‌شوند؛ بعد از آن حتی در حالت پرواز هم کار می‌کند.</p>
+  </details>
+
+  <p class="foot">
+    موتور تشخیص گفتار: <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">tinyasr</a> (مجوز Apache-2.0) ·
+    مدل فارسی · صدا از دستگاه خارج نمی‌شود.
+  </p>
+</main>
+
+<script id="threads-src" type="text/plain">
+// Each engine has its own memory and helpers: live recognition and language ID can run concurrently.
+let MEM, H = 0, ctl, runTask;
+const mem = () => new Uint8Array(MEM.buffer);
+function str(p) { if (!p) return null; const m = mem(); let e = p; while (m[e]) e++; return new TextDecoder().decode(m.slice(p, e)); }
+const SPIN = 2000;  // checks before sleeping (the next step usually comes within microseconds)
+function parallel_for(n, task, ctx) {
+  ctl[1] = n; ctl[4] = task; ctl[5] = ctx; Atomics.store(ctl, 2, 0); Atomics.store(ctl, 3, 0);
+  Atomics.add(ctl, 0, 1); Atomics.notify(ctl, 0);
+  for (;;) { const i = Atomics.add(ctl, 2, 1); if (i >= n) break; runTask(task, ctx, i); }
+  // every helper reports once per step (all of them started before the first): ctx is not used after this returns
+  for (let k = 0, done; (done = Atomics.load(ctl, 3)) < H; k++) if (k > SPIN) Atomics.wait(ctl, 3, done, 1);
+}
+async function instantiate(m, name) {
+  const now = () => performance.now() / 1000;
+  if (m.mt && m.threads > 1 && self.crossOriginIsolated && typeof SharedArrayBuffer === "function") {
+    const helpers = [];
+    let src, timeout;
+    try {
+      MEM = new WebAssembly.Memory({ initial: 1024, maximum: 16384, shared: true });
+      ctl = new Int32Array(new SharedArrayBuffer(64));  // step, n, next task, helpers done, task, ctx
+      const mod = new WebAssembly.Module(m.mt);
+      const ex = new WebAssembly.Instance(mod, { env: { memory: MEM, now, parallel_for } }).exports;
+      runTask = ex[name + "_web_task"];
+      if (!runTask) throw new Error("not a threaded build");
+      const STACK = 1 << 20, alloc = ex[name + "_alloc"];
+      src = URL.createObjectURL(new Blob([m.helper], { type: "text/javascript" }));
+      await new Promise((resolve, reject) => {
+        let up = 0;
+        timeout = setTimeout(() => reject(new Error("helper startup timed out")), 10000);
+        for (let k = 1; k < m.threads; k++) {
+          const w = new Worker(src);
+          helpers.push(w);
+          w.onerror = w.onmessageerror = e => { e.preventDefault(); reject(e); };
+          w.onmessage = () => { if (++up === m.threads - 1) resolve(); };
+          w.postMessage({ mod, name, memory: MEM, ctl, top: alloc(STACK) + STACK, tls: alloc(ex.__tls_size.value), spin: SPIN });
+        }
+      });
+      H = helpers.length;
+      for (const w of helpers) w.onerror = w.onmessageerror = w.onmessage = null;
+      return ex;
+    } catch (err) {
+      helpers.forEach(w => w.terminate());
+      runTask = null;
+      console.warn(name + ": using one thread", err);
+    } finally {
+      clearTimeout(timeout);
+      if (src) URL.revokeObjectURL(src);
+    }
+  }
+  const ex = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), { env: { now } }).exports;
+  MEM = ex.memory;
+  return ex;
+}
+</script>
+
+<script id="worker-src" type="text/plain">
+// Recognition worker: tinyasr (WebAssembly), one Models per downloaded model, one Session per recording. All the
+// session logic (streaming pass, re-decodes, Silero VAD, end of turn) is in the library; this only moves bytes and JSON.
+let x = null;
+const models = {};  // file -> tinyasr_models pointer
+const BEAM = 1;  // beam width of the full-context pass (0: the library's default, 4; 1: greedy): greedy, beam 4 is ~20% slower in wasm
+let S = 0, M = 0;
+function put(b) { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; }
+function cstr(s) { return put(new TextEncoder().encode(s + "\0")); }
+function free([p, n]) { x.tinyasr_dealloc(p, n); }
+function withPcm(a, f) {
+  const p = x.tinyasr_alloc(a.length * 4);
+  new Float32Array(MEM.buffer, p, a.length).set(a);
+  try { return f(p); } finally { x.tinyasr_dealloc(p, a.length * 4); }
+}
+let vad = null, para = null;
+
+function load(file, buf) {
+  if (models[file]) return;
+  const a = put(new Uint8Array(buf)), v = put(vad), err = x.tinyasr_alloc(256);
+  const m = x.tinyasr_load(a[0], a[1], v[0], v[1], err, 256);
+  free(a); free(v);
+  const e = str(err); x.tinyasr_dealloc(err, 256);
+  if (!m) throw new Error(e || "could not load " + file);
+  if (para) {
+    const pb = put(para), pe = x.tinyasr_alloc(256);
+    x.tinyasr_set_para(m, pb[0], pb[1], pe, 256);
+    free(pb); x.tinyasr_dealloc(pe, 256);
+  }
+  if (H) x.tinyasr_set_parallel_for(m, x.tinyasr_web_parallel_for(), 0, H + 1);
+  models[file] = m;
+}
+// A session / file takes exactly one language (tinylid picks it, below); without one, or with several, the library
+// returns NULL and says why
+function create(make, lang) {
+  const l = cstr(lang || ""), err = x.tinyasr_alloc(512);
+  mem()[err] = 0;
+  const p = make(l[0], err, 512), e = str(err);
+  free(l); x.tinyasr_dealloc(err, 512);
+  if (!p) throw new Error(e || "could not start recognition");
+  return p;
+}
+const newSession = lang => create((l, err, n) => x.tinyasr_session_new(M, l, x.tinyasr_clock(), BEAM, 0, err, n), lang);
+function stop() {
+  if (!S) return;
+  postMessage({ type: "events", ev: JSON.parse(str(x.tinyasr_session_finish(S))) });
+  x.tinyasr_session_free(S); S = 0;
+}
+
+onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.type === "init") {
+      vad = new Uint8Array(m.vad);
+      para = m.para ? new Uint8Array(m.para) : null;
+      x = await instantiate(m, "tinyasr");
+      postMessage({ type: "ready", threads: H + 1 });
+    } else if (m.type === "model") {
+      const t = performance.now();
+      load(m.file, m.buf);
+      postMessage({ type: "loaded", file: m.file, ms: performance.now() - t });
+    } else if (m.type === "start") {
+      stop();
+      M = models[m.file];
+      S = newSession(m.lang);
+    } else if (m.type === "replay") {
+      // auto-detect switched the language: the old session is dropped (no events), a new one hears the recording so far
+      if (S) { x.tinyasr_session_free(S); S = 0; }
+      M = models[m.file];
+      S = newSession(m.lang);
+      const ev = [];
+      for (const c of m.chunks) ev.push(...JSON.parse(str(withPcm(c, p => x.tinyasr_session_push(S, p, c.length)))));
+      postMessage({ type: "events", reset: true, ev });
+      if (m.finish) stop();
+    } else if (m.type === "audio") {
+      if (S) postMessage({ type: "events", ev: JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length)))) });
+    } else if (m.type === "stop") {
+      stop(); postMessage({ type: "stopped" });
+    } else if (m.type === "file") {
+      stop();
+      const t = performance.now();
+      const totalSec = m.x.length / 16000;
+      const f = create((l, err, n) => x.tinyasr_file_new(models[m.file], l, BEAM, err, n), m.lang);
+      const drain = () => {
+        for (let r; (r = x.tinyasr_file_next(f));) {
+          postMessage({ type: "events", ev: [{ type: "commit", words: JSON.parse(str(r)) }] });
+          postMessage({ type: "progress", done: totalSec > 0 ? Math.min(1, x.tinyasr_file_position(f) / totalSec) : 1, lang: str(x.tinyasr_file_lang(f)) });
+        }
+      };
+      for (let off = 0; off < m.x.length; off += 80000) {
+        const ch = m.x.subarray(off, Math.min(off + 80000, m.x.length));
+        withPcm(ch, p => x.tinyasr_file_push(f, p, ch.length));
+        drain();
+      }
+      x.tinyasr_file_finish(f);
+      drain();
+      const lang = str(x.tinyasr_file_lang(f));
+      x.tinyasr_file_free(f);
+      postMessage({ type: "filedone", rtf: (performance.now() - t) / 1000 / totalSec, lang });
+    }
+  } catch (err) { postMessage({ type: "error", text: String(err && err.stack || err) }); }
+};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const fa = (n, d = 0) => { try { return Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d, minimumFractionDigits: d }); } catch { return String(n); } };
+const status = s => { $("status").innerHTML = s; };
+
+const CACHE = "tinyasr-fa-v1";
+const ASSETS = [{"url": "./", "size": 37062}, {"url": "./index.html", "size": 37062}, {"url": "./manifest.webmanifest", "size": 804}, {"url": "./icon-192.png", "size": 9403}, {"url": "./icon-512.png", "size": 23972}, {"url": "./icon-512-maskable.png", "size": 12671}, {"url": "./apple-touch-icon.png", "size": 8263}, {"url": "./assets/tinyasr-relaxed.wasm", "size": 881201}, {"url": "./assets/tinyasr.wasm", "size": 885977}, {"url": "./assets/silero_vad.onnx.gz", "size": 1936861}, {"url": "./assets/tinypar.tpar.gz", "size": 714848}, {"url": "./assets/sample.wav", "size": 408398}, {"url": "./assets/tinyasr-LICENSE.txt", "size": 11358}, {"url": "./assets/fa.tzf.gz", "size": 35815700}];
+const MODEL_FILE = "fa.tzf";
+const MODEL_LANG = "fa";
+const abs = u => new URL(u, location.href).href;
+
+const mimeOf = u => {
+  const p = u.split("?")[0];
+  if (p.endsWith(".wasm")) return "application/wasm";
+  if (p.endsWith(".gz")) return "application/gzip";
+  if (p.endsWith(".wav")) return "audio/wav";
+  if (p.endsWith(".png")) return "image/png";
+  if (p.endsWith(".webmanifest")) return "application/manifest+json";
+  if (p.endsWith(".txt")) return "text/plain; charset=utf-8";
+  return "text/html; charset=utf-8";
+};
+
+function assetLabel(u) {
+  if (u.includes("fa.tzf")) return "مدل فارسی (۳۵٫۸ مگابایت)";
+  if (u.includes("silero_vad")) return "تشخیص مکث و سکوت";
+  if (u.includes("tinypar")) return "تنظیمات بندها";
+  if (u.includes("wasm")) return "موتور تشخیص گفتار";
+  if (u.includes("sample")) return "نمونهٔ صوتی";
+  if (u.includes("icon") || u.includes("apple-touch")) return "نشان برنامه";
+  return "فایل‌های برنامه";
+}
+
+function showProgress(done, total, asset, got, fileTotal) {
+  const pct = total ? Math.min(100, Math.round(100 * done / total)) : 0;
+  $("offline-progress").value = total ? Math.min(1, done / total) : 0;
+  let extra = "";
+  if (asset) {
+    extra = " — " + assetLabel(asset.url);
+    if (got !== undefined && fileTotal) extra += ` (${fa(Math.min(100, Math.round(100 * got / fileTotal)))}٪)`;
+  }
+  $("offline-text").textContent = `ذخیرهٔ نسخهٔ آفلاین… ${fa(pct)}٪${extra}`;
+}
+
+// Downloads every app file (including the 35.8 MB Persian model) into the Cache API, once.
+// Partial downloads are reused on the next visit; nothing is kept only in memory.
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const total = ASSETS.reduce((s, a) => s + (a.size || 0), 0);
+  let done = 0;
+  const missing = [];
+  for (const a of ASSETS) {
+    const hit = await cache.match(abs(a.url));
+    if (hit) done += a.size || 0; else missing.push(a);
+  }
+  showProgress(done, total, null);
+  for (const a of missing) {
+    const url = abs(a.url);
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} — ${a.url}`);
+    const expected = a.size || (+res.headers.get("content-length") || 0);
+    let got = 0, blob;
+    if (res.body && typeof res.body.getReader === "function") {
+      const reader = res.body.getReader(), parts = [];
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        parts.push(value);
+        got += value.length;
+        showProgress(done + (expected ? Math.min(got, expected) : 0), total, a, got, expected);
+      }
+      blob = new Blob(parts);
+    } else {
+      blob = await res.blob();
+      got = blob.size;
+    }
+    const headers = new Headers();
+    headers.set("Content-Type", mimeOf(a.url));
+    await cache.put(url, new Response(blob, { status: 200, statusText: "OK", headers }));
+    done += a.size || got;
+    showProgress(done, total, a, got, expected);
+  }
+  return { done, total };
+}
+
+async function get(url) {
+  const cache = await caches.open(CACHE);
+  const r = await cache.match(abs(url));
+  if (!r) throw new Error("فایل ذخیره‌شده پیدا نشد: " + url);
+  return r.arrayBuffer();
+}
+
+// gzip data unpacked; anything else as it is (a plain file, or one the server already unpacked)
+async function gunzip(buf) {
+  const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+async function ensureOffline() {
+  $("offline").className = "offline";
+  $("offline-icon").textContent = "…";
+  $("offline-note").textContent = "";
+  $("offline-progress").hidden = false;
+  $("retry").hidden = true;
+  await precache();
+  let swOk = false;
+  if ("serviceWorker" in navigator) {
+    try {
+      await navigator.serviceWorker.register("./sw.js");
+      await navigator.serviceWorker.ready;
+      swOk = true;
+    } catch (err) {
+      console.warn("service worker:", err);
+      $("offline-note").textContent = "مرورگر حالت آفلاین را فعال نکرد: " + (err.message || err);
+    }
+  } else {
+    $("offline-note").textContent = "این مرورگر از حالت آفلاین پشتیبانی نمی‌کند.";
+  }
+  $("offline-progress").hidden = true;
+  if (swOk) {
+    $("offline").className = "offline ready";
+    $("offline-icon").textContent = "✓";
+    $("offline-text").textContent = "نسخهٔ آفلاین آماده است — از این پس بدون اینترنت هم کار می‌کند.";
+  } else {
+    $("offline").className = "offline error";
+    $("offline-icon").textContent = "!";
+    $("offline-text").textContent = "فایل‌ها ذخیره شدند، اما مرورگر اجازهٔ اجرای آفلاین نداد.";
+  }
+}
+
+// ---- tinyasr engine (reuses the repository's own threads-src and worker-src) ----
+let worker, ready = false, recording = null, recAudio = [], fileMode = false;
+let paras = [[]], frozen = [], openW = [], tail = [];
+const loaded = {}, loading = {};
+
+const getCached = get;
+const pick = name => getCached("./assets/" + name + "-relaxed.wasm").catch(() => null)
+  .then(b => b && WebAssembly.validate(b) ? b : getCached("./assets/" + name + ".wasm"));
+
+function engineWorker(id) {
+  const src = URL.createObjectURL(new Blob([$("threads-src").textContent, $(id).textContent], { type: "text/javascript" }));
+  const w = new Worker(src);
+  const release = () => URL.revokeObjectURL(src);
+  w.addEventListener("message", release, { once: true });
+  w.addEventListener("error", release, { once: true });
+  return w;
+}
+
+async function bootEngine() {
+  status("در حال راه‌اندازی موتور تشخیص گفتار…");
+  const [wasm, vad, para] = await Promise.all([
+    pick("tinyasr"),
+    getCached("./assets/silero_vad.onnx.gz").then(gunzip),
+    getCached("./assets/tinypar.tpar.gz").then(gunzip).catch(() => null),
+  ]);
+  worker = engineWorker("worker-src");
+  worker.onmessage = onWorker;
+  worker.postMessage({ type: "init", wasm, vad, para, threads: 1 }, [wasm, vad].concat(para ? [para] : []));
+}
+
+function busy(b) {
+  ["mic", "file", "sample", "clear"].forEach(id => $(id).disabled = b || !ready);
+}
+
+// Read the cached gzip model, unpack it, and hand it to the worker; resolves true once loaded.
+function getModel() {
+  if (loaded[MODEL_FILE]) return Promise.resolve(true);
+  if (loading[MODEL_FILE]) return loading[MODEL_FILE].p;
+  let done;
+  const p = new Promise(r => done = r);
+  loading[MODEL_FILE] = { p, done };
+  (async () => {
+    const dl = $("dl");
+    dl.hidden = false;
+    dl.innerHTML = "بارگذاری مدل فارسی (۳۵٫۸ مگابایت)… <progress></progress>";
+    try {
+      const buf = await getCached("./assets/fa.tzf.gz").then(gunzip);
+      dl.innerHTML = "آماده‌سازی مدل فارسی…";
+      worker.postMessage({ type: "model", file: MODEL_FILE, buf }, [buf]);
+    } catch (err) {
+      dl.hidden = true;
+      delete loading[MODEL_FILE];
+      status("خطا در بارگذاری مدل فارسی: " + esc(err.message));
+      done(false);
+    }
+  })();
+  return p;
+}
+
+// ---- transcript rendering ----
+function spans(ws, pi) {
+  const click = pi !== undefined && paraSrc[pi];
+  return ws.map((w, i) => {
+    if (w.text === "\n" || w.text === "\n\n") return w.text;
+    return (i && !w.join ? " " : "") +
+      (click ? `<span class="w click" data-t="${w.start.toFixed(2)}" data-p="${pi}">${esc(w.text)}</span>` : esc(w.text));
+  }).join("");
+}
+let follow = true;
+$("out").addEventListener("scroll", () => { const o = $("out"); follow = o.scrollTop + o.clientHeight >= o.scrollHeight - 40; });
+const frozenEl = document.createElement("span"), openEl = document.createElement("span"), tailEl = document.createElement("span");
+tailEl.className = "tail";
+function show() {
+  const out = $("out");
+  if (!frozen.length && !openW.length && !tail.length) {
+    out.innerHTML = '<span class="empty">متن گفتار اینجا نوشته می‌شود. دکمهٔ ضبط را بزنید یا یک فایل صوتی انتخاب کنید.</span>';
+    return;
+  }
+  if (!out.contains(frozenEl)) { out.innerHTML = ""; out.append(frozenEl, openEl, tailEl); }
+  openEl.innerHTML = (frozen.length && openW.length && !openW[0].join ? " " : "") + spans(openW);
+  tailEl.innerHTML = tail.length ? ((frozen.length || openW.length) && !tail[0].join ? " " : "") + spans(tail) : "";
+  if (follow) out.scrollTop = out.scrollHeight;
+}
+function renderFrozen() {
+  frozen = paras.flat();
+  frozenEl.innerHTML = paras.map((p, i) => p.length ? spans(p, i) : null).filter(x => x !== null).join("\n\n");
+}
+let paraSrc = [null];
+function newPara() { if (paras[paras.length - 1].length) { paras.push([]); paraSrc.push(null); } }
+function clearText() {
+  if (recording && recording.rec) recording.rec.cleared = true;
+  paraSrc.forEach(u => u && u.startsWith("blob:") && u !== $("player").src && URL.revokeObjectURL(u));
+  paras = [[]]; paraSrc = [null]; openW = []; tail = []; renderFrozen(); show();
+}
+
+function onWorker(ev) {
+  const m = ev.data;
+  if (m.type === "ready") {
+    ready = true;
+    busy(false);
+    status("آماده است. دکمهٔ ضبط را بزنید یا یک فایل صوتی انتخاب کنید.");
+  } else if (m.type === "loaded") {
+    loaded[m.file] = true;
+    $("dl").hidden = true;
+    if (loading[m.file]) { const l = loading[m.file]; delete loading[m.file]; l.done(true); }
+  } else if (m.type === "error") {
+    status("خطا: " + esc(m.text));
+    if (loading[MODEL_FILE] && !loaded[MODEL_FILE]) { const l = loading[MODEL_FILE]; delete loading[MODEL_FILE]; l.done(false); }
+    $("dl").hidden = true;
+    busy(false);
+  } else if (m.type === "events") {
+    if (m.reset) { paras[paras.length - 1].length = 0; openW = []; tail = []; renderFrozen(); }
+    for (const e of m.ev) {
+      if (e.type === "commit") {
+        paras[paras.length - 1].push(...e.words); renderFrozen(); openW = []; tail = [];
+      } else if (e.type === "replace") {
+        const cur = paras[paras.length - 1]; cur.splice(0, cur.length, ...e.words); renderFrozen(); openW = []; tail = [];
+      } else if (e.type === "partial") { openW = e.open; tail = e.tail; }
+    }
+    show();
+  } else if (m.type === "progress") {
+    status(`در حال رونویسی… <progress value="${m.done}" max="1"></progress> ${fa(Math.round(100 * m.done))}٪`);
+  } else if (m.type === "filedone") {
+    const speed = m.rtf > 0 ? fa(1 / m.rtf, 1) : "—";
+    status(`انجام شد — ${speed} برابر سریع‌تر از زمان واقعی روی این دستگاه.`);
+    busy(false);
+  }
+}
+
+// ---- microphone ----
+async function openMic(raw, onChunk) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: raw ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : true });
+  const ctx = new AudioContext();
+  const proc = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
+process(i){const c=i[0][0];if(!c)return true;const r=this.r,n=c.length,x=new Float32Array(n);
+for(let j=0;j<n;j++){const a=j>0?c[j-1]:this.p,b=c[j],d=j+1<n?c[j+1]:c[j];x[j]=r>=2?(a+b+d)/3:b}
+let t=this.t;while(t<n-1){const k=Math.floor(t),f=t-k,a=k<0?this.q:x[k];this.o.push(a+(x[k+1]-a)*f);t+=r}
+this.t=t-n;this.p=c[n-1];this.q=x[n-1];
+if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.postMessage(o,[o.buffer])}return true}}
+registerProcessor("p",P)`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([proc], { type: "text/javascript" })));
+  const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, "p");
+  node.port.onmessage = ev => onChunk(ev.data);
+  src.connect(node);
+  if (ctx.state === "suspended") await ctx.resume();
+  return { stream, ctx };
+}
+function closeMic(m) { m.stream.getTracks().forEach(t => t.stop()); m.ctx.close(); }
+
+$("mic").onclick = async () => {
+  if (recording) { stopMic(); return; }
+  fileMode = false; $("player").style.display = "none"; $("save").hidden = true;
+  busy(true);
+  try {
+    if (!loaded[MODEL_FILE]) status("بارگذاری مدل فارسی…");
+    const ok = await getModel();
+    if (!ok || !loaded[MODEL_FILE]) { busy(false); return; }
+    recAudio = [];
+    newPara();
+    const rec = { lang: MODEL_LANG, file: MODEL_FILE, para: paras[paras.length - 1] };
+    let peak = 0, heard = 0, raw = true;
+    const onChunk = x => {
+      for (const v of x) peak = Math.max(peak, Math.abs(v));
+      heard += x.length;
+      if (heard >= 2 * 16000 && peak < 0.001 && recording && recording.rec === rec) {
+        if (raw) {
+          raw = false; heard = 0;
+          closeMic(recording);
+          openMic(false, onChunk).then(m => { if (recording && recording.rec === rec) Object.assign(recording, m); else closeMic(m); })
+            .catch(err => status("میکروفون: " + esc(err.message)));
+        } else if (heard < 2 * 16000 + x.length) {
+          const t = recording.stream.getAudioTracks()[0], st = (t && t.getSettings && t.getSettings()) || {};
+          status(`صدایی از میکروفون «${esc(t && t.label || "پیش‌فرض")}» نرسید (${st.sampleRate || recording.ctx.sampleRate} هرتز، اوج ${peak ? (20 * Math.log10(peak)).toFixed(0) + " dBFS" : "صفر"}). ممکن است قطع باشد یا ورودی دیگری انتخاب شده باشد.`);
+        }
+      }
+      recAudio.push(x.slice());
+      worker.postMessage({ type: "audio", x }, [x.buffer]);
+    };
+    const { stream, ctx } = await openMic(true, onChunk);
+    worker.postMessage({ type: "start", file: MODEL_FILE, lang: MODEL_LANG });
+    recording = { stream, ctx, rec };
+    $("mic").disabled = false;
+    $("mic").textContent = "■ توقف ضبط";
+    $("mic").classList.add("on");
+    status("در حال شنیدن…");
+  } catch (err) {
+    busy(false);
+    status("میکروفون: " + esc(err.message));
+  }
+};
+
+function stopMic() {
+  const r = recording; recording = null;
+  if (!r) return;
+  if (r.rec) r.rec.done = true;
+  closeMic(r);
+  worker.postMessage({ type: "stop" });
+  $("mic").textContent = "● شروع ضبط";
+  $("mic").classList.remove("on");
+  busy(false);
+  status("متوقف شد.");
+  $("save").hidden = !recAudio.length;
+  const pi = r.rec ? paras.indexOf(r.rec.para) : -1;
+  if (recAudio.length && pi >= 0) {
+    paraSrc[pi] = URL.createObjectURL(wav(recAudio));
+    const pl = $("player");
+    pl.src = paraSrc[pi];
+    pl.dataset.p = String(pi);
+    pl.style.display = "block";
+    renderFrozen(); show();
+  }
+}
+
+function wav(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), b = new DataView(new ArrayBuffer(44 + 2 * n));
+  const str = (o, t) => [...t].forEach((ch, i) => b.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); b.setUint32(4, 36 + 2 * n, true); str(8, "WAVEfmt "); b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 16000, true); b.setUint32(28, 32000, true);
+  b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, "data"); b.setUint32(40, 2 * n, true);
+  let o = 44;
+  for (const c of chunks) for (const v of c) { b.setInt16(o, Math.max(-1, Math.min(1, v)) * 32767, true); o += 2; }
+  return new Blob([b], { type: "audio/wav" });
+}
+$("save").onclick = () => {
+  const a = document.createElement("a"), d = new Date();
+  a.href = URL.createObjectURL(wav(recAudio));
+  a.download = `tinyasr-fa-${d.toISOString().slice(0, 19).replace(/[T:]/g, "-")}.wav`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ---- audio file / built-in sample ----
+async function transcribeFile(f) {
+  if (!ready) return;
+  if (recording) stopMic();
+  fileMode = true; clearText(); $("save").hidden = true;
+  const pl = $("player"); pl.src = URL.createObjectURL(f); pl.style.display = "block"; pl.dataset.p = "0";
+  paraSrc[0] = pl.src;
+  busy(true);
+  try {
+    status("در حال رمزگشایی " + esc(f.name) + "…");
+    const tmp = new AudioContext(), dec = await tmp.decodeAudioData(await f.arrayBuffer()); tmp.close();
+    const off = new OfflineAudioContext(1, Math.ceil(dec.duration * 16000), 16000);
+    const s = off.createBufferSource(); s.buffer = dec; s.connect(off.destination); s.start();
+    const x = (await off.startRendering()).getChannelData(0).slice();
+    const ok = await getModel();
+    if (!ok || !loaded[MODEL_FILE]) { busy(false); return; }
+    status("در حال رونویسی…");
+    worker.postMessage({ type: "file", file: MODEL_FILE, x, lang: MODEL_LANG }, [x.buffer]);
+  } catch (err) {
+    busy(false);
+    status("خطا در خواندن فایل صوتی: " + esc(err.message));
+  }
+}
+$("file").onchange = () => $("file").files[0] && transcribeFile($("file").files[0]);
+document.addEventListener("dragover", ev => ev.preventDefault());
+document.addEventListener("drop", ev => { ev.preventDefault(); ev.dataTransfer.files[0] && transcribeFile(ev.dataTransfer.files[0]); });
+$("clear").onclick = clearText;
+
+$("sample").onclick = async () => {
+  if (!ready) return;
+  try {
+    const buf = await getCached("./assets/sample.wav");
+    const f = new File([buf], "نمونهٔ فارسی.wav", { type: "audio/wav" });
+    await transcribeFile(f);
+  } catch (err) { busy(false); status("خطا در نمونهٔ صوتی: " + esc(err.message)); }
+};
+
+$("out").addEventListener("click", ev => {
+  const w = ev.target.closest(".w.click"); if (!w) return;
+  const pl = $("player"), t = +w.dataset.t;
+  if (pl.dataset.p !== w.dataset.p) {
+    pl.src = paraSrc[+w.dataset.p]; pl.dataset.p = w.dataset.p; pl.style.display = "block";
+    pl.addEventListener("loadedmetadata", () => { pl.currentTime = t; pl.play(); }, { once: true });
+  } else { pl.currentTime = t; pl.play(); }
+});
+$("player").addEventListener("timeupdate", () => {
+  const pl = $("player"), t = pl.currentTime; let cur = null;
+  document.querySelectorAll(".w.click").forEach(w => { w.classList.remove("now"); if (w.dataset.p === pl.dataset.p && +w.dataset.t <= t) cur = w; });
+  if (cur) cur.classList.add("now");
+});
+
+// ---- install prompt (Android Chrome) ----
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); installEvt = ev; $("install").hidden = false; });
+$("install").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch {}
+  installEvt = null; $("install").hidden = true;
+};
+window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+
+// ---- startup ----
+let engineStarted = false;
+async function init() {
+  try {
+    await ensureOffline();
+  } catch (err) {
+    $("offline").className = "offline error";
+    $("offline-icon").textContent = "!";
+    $("offline-progress").hidden = true;
+    $("offline-text").textContent = "برای بار اول به اینترنت نیاز است تا برنامه و مدل فارسی (حدود ۴۰ مگابایت) ذخیره شوند. اتصال را بررسی کنید و دوباره تلاش کنید.";
+    $("offline-note").textContent = String(err && err.message || err);
+    $("retry").hidden = false;
+    status("آماده‌سازی آفلاین کامل نشد.");
+    return;
+  }
+  if (engineStarted) return;
+  engineStarted = true;
+  try {
+    await bootEngine();
+  } catch (err) {
+    engineStarted = false;
+    status("راه‌اندازی موتور تشخیص گفتار ناموفق بود: " + esc(err.message));
+    $("retry").hidden = false;
+  }
+}
+$("retry").onclick = () => { $("retry").hidden = true; init(); };
+init();
+</script>
+</body>
+</html>
